@@ -44,7 +44,10 @@ IFS=',' read -ra dbNames <<< "$ICM_DB_NAME"
 IFS=',' read -ra dbPasswords <<< "$ICM_DB_PASSWORD"
 for i in "${!dbUsers[@]}"
 do
-    /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P $SA_PASSWORD -d master -q "EXEC createIcmDB @DBName = ${dbNames[i]}, @UserID = ${dbUsers[i]}, @Password = ${dbPasswords[i]}, @RecreateDB = ${RECREATE_DB}, @RecreateUser = ${RECREATE_USER}" -C
+    # Quote @Password as a T-SQL string literal (doubling embedded single quotes) so
+    # sqlcmd's tokenizer doesn't misread a digit-leading password as a numeric literal.
+    escapedDbPassword="${dbPasswords[i]//\'/\'\'}"
+    /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P $SA_PASSWORD -d master -q "EXEC createIcmDB @DBName = ${dbNames[i]}, @UserID = ${dbUsers[i]}, @Password = N'${escapedDbPassword}', @RecreateDB = ${RECREATE_DB}, @RecreateUser = ${RECREATE_USER}" -C
 done
 
 /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P $SA_PASSWORD -Q "SELECT @@VERSION" -C
